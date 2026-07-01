@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#4f46e5">
+<title>ゴール測定 ｜ ゴールが上がっているか診断</title>
+<style>
+  :root{
+    --bg:#f5f6fb; --card:#ffffff; --ink:#1f2433; --muted:#767d90;
+    --line:#e7e9f2; --primary:#4f46e5; --primary2:#7c3aed;
+    --c1:#ef4444; --c2:#f59e0b; --c3:#3b82f6; --c4:#10b981;
+    --shadow:0 6px 24px rgba(31,36,51,.07);
+    --shadow-lg:0 12px 40px rgba(79,70,229,.16);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:760px;margin:0 auto;padding:0 16px 120px}
+  /* Header */
+  header{padding:26px 4px 14px}
+  header h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.02em;
+    background:linear-gradient(90deg,var(--primary),var(--primary2));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  /* Tabs */
+  nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:6px;
+    background:rgba(245,246,251,.86);backdrop-filter:blur(10px);
+    padding:10px 0 12px;margin-bottom:6px}
+  nav.tabs button{flex:1;border:0;background:transparent;color:var(--muted);
+    font-family:inherit;font-size:13.5px;font-weight:700;padding:10px 4px;border-radius:12px;
+    cursor:pointer;transition:.18s;white-space:nowrap}
+  nav.tabs button.active{background:var(--card);color:var(--primary);box-shadow:var(--shadow)}
+  section{display:none;animation:fade .3s ease}
+  section.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+  .card h2{margin:0 0 4px;font-size:16px;font-weight:800}
+  .card .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+  /* Record: type + date */
+  .toprow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+  .seg{display:inline-flex;background:#eef0f8;border-radius:12px;padding:4px}
+  .seg button{border:0;background:transparent;font-family:inherit;font-weight:700;font-size:13px;
+    color:var(--muted);padding:8px 16px;border-radius:9px;cursor:pointer;transition:.15s}
+  .seg button.on{background:#fff;color:var(--primary);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .datewrap{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .datewrap label{font-size:12.5px;color:var(--muted);font-weight:700}
+  input[type=date]{font-family:inherit;font-size:14px;border:1.5px solid var(--line);
+    border-radius:10px;padding:8px 10px;color:var(--ink);background:#fff}
+  /* Category block */
+  .cat{border:1.5px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;transition:.2s}
+  .cat.filled{border-color:#d9d5fb;background:linear-gradient(#fff,#fbfaff)}
+  .cat-head{display:flex;align-items:flex-start;gap:11px;margin-bottom:4px}
+  .cat-no{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+    font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--primary),var(--primary2))}
+  .cat-title{font-weight:800;font-size:15.5px}
+  .cat-desc{color:var(--muted);font-size:12.5px;margin:2px 0 0}
+  .cat-q{font-size:12.5px;color:var(--primary);font-weight:700;margin:9px 0 11px;
+    padding:8px 11px;background:#f3f2ff;border-radius:10px}
+  .levels{display:flex;flex-direction:column;gap:7px}
+  .lvl{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1.5px solid var(--line);
+    border-radius:11px;cursor:pointer;transition:.14s;background:#fff}
+  .lvl:hover{border-color:#c9c4f5}
+  .lvl .pt{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+    font-weight:800;font-size:13px;color:var(--muted);background:#f1f2f8;transition:.14s}
+  .lvl .txt{font-size:13px;color:#3a4150}
+  .lvl.sel{border-color:var(--primary);background:#f6f5ff;box-shadow:0 3px 10px rgba(79,70,229,.12)}
+  .lvl.sel .pt{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff}
+  .lvl.sel .txt{color:var(--ink);font-weight:700}
+  /* Live total bar */
+  .livebar{position:sticky;bottom:0;z-index:15;margin:0 -16px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);
+    display:flex;align-items:center;gap:14px}
+  .livebar .num{font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .livebar .num small{font-size:14px;color:var(--muted);font-weight:700}
+  .livebar .bandtag{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:20px;color:#fff}
+  .btn{border:0;font-family:inherit;font-weight:800;font-size:15px;color:#fff;
+    background:linear-gradient(135deg,var(--primary),var(--primary2));
+    padding:13px 22px;border-radius:13px;cursor:pointer;margin-left:auto;
+    box-shadow:var(--shadow-lg);transition:.15s}
+  .btn:disabled{opacity:.4;box-shadow:none;cursor:not-allowed}
+  .btn:not(:disabled):active{transform:translateY(1px)}
+  .btn.ghost{background:#eef0f8;color:var(--primary);box-shadow:none;margin:0}
+  .btn.sm{font-size:13px;padding:9px 15px;border-radius:10px}
+  .btn.danger{background:#fde8e8;color:#d92d20}
+  textarea{width:100%;font-family:inherit;font-size:14px;border:1.5px solid var(--line);
+    border-radius:12px;padding:11px;resize:vertical;min-height:70px;color:var(--ink)}
+  /* Dashboard */
+  .hero{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;
+    border-radius:20px;padding:22px;box-shadow:var(--shadow-lg);margin-bottom:16px}
+  .hero .lbl{font-size:12.5px;opacity:.85;font-weight:700}
+  .hero .score{font-size:52px;font-weight:800;line-height:1;margin:6px 0;font-variant-numeric:tabular-nums}
+  .hero .score small{font-size:20px;opacity:.7}
+  .hero .band{display:inline-block;background:rgba(255,255,255,.2);padding:6px 14px;border-radius:20px;
+    font-size:13px;font-weight:700;margin-top:4px}
+  .hero .delta{font-size:13px;font-weight:700;margin-top:12px;opacity:.95}
+  .charts{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:640px){.charts{grid-template-columns:1fr 1fr}}
+  .chart-title{font-size:13px;font-weight:800;color:var(--muted);margin:0 0 10px}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  /* insight cards */
+  .insights{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  @media(min-width:520px){.insights{grid-template-columns:repeat(3,1fr)}}
+  .ins{border-radius:14px;padding:13px;border:1.5px solid var(--line);background:#fff}
+  .ins .k{font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:5px}
+  .ins .v{font-size:15px;font-weight:800;display:flex;align-items:center;gap:6px}
+  .ins.good{background:#effdf5;border-color:#bbf3d4}.ins.good .v{color:#059669}
+  .ins.warn{background:#fffbeb;border-color:#fde68a}.ins.warn .v{color:#d97706}
+  .ins.bad{background:#fef2f2;border-color:#fecaca}.ins.bad .v{color:#dc2626}
+  .ins.flat{background:#f5f7ff;border-color:#dfe3f5}.ins.flat .v{color:#4f46e5}
+  /* history */
+  .htable{width:100%;border-collapse:collapse;font-size:13px}
+  .htable th{text-align:left;color:var(--muted);font-weight:700;font-size:11.5px;padding:8px 6px;border-bottom:1.5px solid var(--line)}
+  .htable td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .htable td.tot{font-weight:800;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;color:#fff}
+  .pill.self{background:var(--primary)}.pill.inst{background:#0ea5a4}
+  .del{border:0;background:none;color:#c0c4d2;cursor:pointer;font-size:17px;padding:2px 6px;border-radius:6px}
+  .del:hover{color:#dc2626;background:#fef2f2}
+  .empty{text-align:center;color:var(--muted);padding:40px 16px}
+  .empty .big{font-size:34px;margin-bottom:8px}
+  .mini{display:flex;gap:3px;flex-wrap:wrap}
+  .mini span{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff}
+  .note-txt{color:var(--muted);font-size:12px;margin-top:3px;max-width:220px}
+  .rubric details{border:1.5px solid var(--line);border-radius:12px;padding:0 14px;margin-bottom:9px;background:#fff}
+  .rubric summary{cursor:pointer;font-weight:800;font-size:14px;padding:13px 0;list-style:none;display:flex;justify-content:space-between}
+  .rubric summary::-webkit-details-marker{display:none}
+  .rubric summary::after{content:"＋";color:var(--muted)}
+  .rubric details[open] summary::after{content:"－"}
+  .rubric table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:12.5px}
+  .rubric td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .rubric td:first-child{width:34px;font-weight:800;color:var(--primary)}
+  .foot{color:var(--muted);font-size:11.5px;text-align:center;padding:8px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:#1f2433;color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:700;
+    opacity:0;pointer-events:none;transition:.3s;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .datarow{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>ゴール測定</h1>
+    <p>ゴールの高さは、<b>行動・言語・選択</b>に出ているかで見えてくる。5項目 × 5点、週1回の自己採点で「上がっているか」を数値と推移で追う。</p>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="record" class="active">記録する</button>
+    <button data-tab="dashboard">ダッシュボード</button>
+    <button data-tab="history">履歴</button>
+    <button data-tab="rubric">採点基準</button>
+    <button data-tab="data">データ</button>
+  </nav>
+
+  <!-- RECORD -->
+  <section id="record" class="active">
+    <div class="card">
+      <div class="toprow">
+        <div class="seg" id="typeSeg">
+          <button data-type="self" class="on">自己評価</button>
+          <button data-type="instructor">講師評価</button>
+        </div>
+        <div class="datewrap">
+          <label for="dateIn">日付</label>
+          <input type="date" id="dateIn">
+        </div>
+      </div>
+    </div>
+    <div id="catList"></div>
+    <div class="card">
+      <h2 style="font-size:14px">メモ（任意）</h2>
+      <div class="sub">今週ゴールについて起きた変化・気づき・迷いなど。推移を見返すときの手がかりになります。</div>
+      <textarea id="noteIn" placeholder="例）発信の切り口を「稼ぎ方」から「同じ悩みの人へ」に変えた。まだ怖いけど…"></textarea>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard">
+    <div id="dashBody"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history">
+    <div class="card" id="histBody"></div>
+  </section>
+
+  <!-- RUBRIC -->
+  <section id="rubric">
+    <div class="card rubric" id="rubricBody">
+      <h2>採点基準（5項目 × 各5点＝25点満点）</h2>
+      <div class="sub">売上目標の大きさではなく、<b>抽象度・現状の外・セルフイメージ・行動基準・言語化</b>で測る。各項目をタップで開きます。</div>
+      <div id="rubricList"></div>
+      <h2 style="margin-top:18px">合計点の目安</h2>
+      <table><tbody id="bandTable"></tbody></table>
+      <p class="foot" style="text-align:left;line-height:1.7;margin-top:10px">
+        ⚠️ 年商目標が上がっても、ゴールが上がったとは限りません。「月30万→月100万」だけなら数字が上がっただけ。<br>
+        本当に上がっている状態は、<b>誰の未来を変えたいか／どんな文化を作りたいか／そのために今の自分が何を変えるか</b>まで変化していること。
+      </p>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="data">
+    <div class="card">
+      <h2>データ管理</h2>
+      <div class="sub">記録はこの端末のブラウザ内にのみ保存されます（サーバー送信なし）。バックアップや機種変更時は書き出し／読み込みを使ってください。</div>
+      <div class="datarow">
+        <button class="btn ghost sm" id="exportBtn">JSONで書き出し</button>
+        <button class="btn ghost sm" id="csvBtn">CSVで書き出し</button>
+        <button class="btn ghost sm" id="importBtn">読み込み</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+        <button class="btn danger sm" id="resetBtn">全データ削除</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:14px">運用のおすすめ</h2>
+      <p class="sub" style="line-height:1.8">
+        ・生徒は<b>週1回</b>、この5項目を自己採点<br>
+        ・講師は<b>月1回</b>、同じ5項目で評価（記録タブで「講師評価」に切替）<br>
+        ・見るべきは合計点より<b>推移</b>。先週比・4週停滞・自己と講師の差・言語化と行動基準の伸びを、ダッシュボードが自動でチェックします。
+      </p>
+    </div>
+  </section>
+
+  <div class="foot">ゴール測定アプリ ｜ データは端末内に保存</div>
+</div>
+
+<!-- Live save bar (record tab only) -->
+<div class="livebar" id="liveBar">
+  <div>
+    <div class="num"><span id="liveNum">0</span><small>/25</small></div>
+  </div>
+  <span class="bandtag" id="liveBand" style="background:#c0c4d2">未採点</span>
+  <button class="btn" id="saveBtn" disabled>記録する</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'goal-sokutei-v1';
+
+const CATEGORIES = [
+  { key:'abstraction', title:'ゴールの抽象度',
+    desc:'自分のためだけの目標から、他者・社会・未来への影響まで広がっているか。',
+    q:'今の人生ゴールは、以前より大きくなっていますか？',
+    levels:['とにかく稼ぎたい、今の不安を解消したい','自分や家族のために収入を作りたい','特定のお客様を助けたい','同じ悩みを持つ人を広くサポートしたい','業界・地域・文化・未来に残る価値を作りたい'] },
+  { key:'outside', title:'現状の外に出ているか',
+    desc:'今の延長線上ではなく、少し怖いけど挑戦したい方向に向かっているか。',
+    q:'今のゴールは、現状の外にありますか？',
+    levels:['今できる範囲のことだけ考えている','少し挑戦したいが、現実的な範囲に収めている','今の自分には少し背伸びした目標がある','過去の自分なら選ばなかった挑戦をしている','今の自分では方法が見えないが、本気で実現したいゴールがある'] },
+  { key:'selfImage', title:'セルフイメージ',
+    desc:'「自分には無理」から「自分がやる」と思えるようになっているか。',
+    q:'そのゴールを実現する自分として見られていますか？',
+    levels:['自分にはできないと思っている','やりたいけど、自信がない','条件が整えばできそうと思っている','自分がやる理由があると思えている','自分だからこそ実現できると思えている'] },
+  { key:'behavior', title:'行動の基準',
+    desc:'目先の不安や楽さではなく、ゴール基準で選択できているか。',
+    q:'今週の行動は、人生ゴールに沿っていましたか？',
+    levels:['目先の不安・楽さ・損得で決めている','ゴールはあるが、行動はまだ変わっていない','ときどきゴール基準で選べる','発信・商品・時間の使い方がゴール基準になっている','迷ったときもゴールに戻って意思決定できる'] },
+  { key:'verbalize', title:'人に説明できるか',
+    desc:'ゴールが本人の中で整理され、人に伝えられる状態か。',
+    q:'人生ゴールとビジネスの方向性を人に説明できますか？',
+    levels:['まだ言葉にできない','断片的には話せる','自分のゴールを1分で説明できる','人生ゴールとビジネスの方向性をつなげて話せる','相手が聞いて「それをやる意味がある」と理解できる'] },
+];
+
+const BANDS = [
+  { min:5,  max:10, color:'#ef4444', label:'ゴールがまだ曖昧。現状維持寄り' },
+  { min:11, max:15, color:'#f59e0b', label:'見え始めているが、行動との一貫性が弱い' },
+  { min:16, max:20, color:'#3b82f6', label:'ゴールとビジネスの方向性がつながり始めている' },
+  { min:21, max:25, color:'#10b981', label:'明確で、行動・発信・商品設計に反映されている' },
+];
+function bandFor(t){ return BANDS.find(b=>t>=b.min&&t<=b.max) || BANDS[0]; }
+function colorForScore(n){ return ['#ef4444','#f59e0b','#eab308','#3b82f6','#10b981'][n-1] || '#c0c4d2'; }
+
+// ---- state ----
+let state = load();
+let draft = { type:'self', date:todayStr(), scores:{}, note:'' };
+
+function todayStr(){ const d=new Date(); return d.toISOString().slice(0,10); }
+function load(){
+  try{ const r=localStorage.getItem(STORAGE_KEY); if(r) return JSON.parse(r); }catch(e){}
+  return { entries:[] };
+}
+function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function totalOf(s){ return CATEGORIES.reduce((a,c)=>a+(s[c.key]||0),0); }
+function uid(){ return 'e'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36); }
+function sortByDate(arr){ return [...arr].sort((a,b)=> a.date<b.date?-1: a.date>b.date?1:0); }
+function selfEntries(){ return sortByDate(state.entries.filter(e=>e.type==='self')); }
+function instEntries(){ return sortByDate(state.entries.filter(e=>e.type==='instructor')); }
+
+// ---- tabs ----
+document.querySelectorAll('nav.tabs button').forEach(b=>{
+  b.addEventListener('click',()=>switchTab(b.dataset.tab));
+});
+function switchTab(name){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));
+  document.getElementById('liveBar').style.display = name==='record' ? 'flex' : 'none';
+  if(name==='dashboard') renderDashboard();
+  if(name==='history') renderHistory();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ---- record form ----
+function buildForm(){
+  const wrap = document.getElementById('catList');
+  wrap.innerHTML = CATEGORIES.map((c,ci)=>`
+    <div class="cat" data-cat="${c.key}">
+      <div class="cat-head">
+        <div class="cat-no">${ci+1}</div>
+        <div>
+          <div class="cat-title">${c.title}</div>
+          <div class="cat-desc">${c.desc}</div>
+        </div>
+      </div>
+      <div class="cat-q">Q. ${c.q}</div>
+      <div class="levels">
+        ${c.levels.map((t,i)=>`
+          <div class="lvl" data-cat="${c.key}" data-score="${i+1}">
+            <div class="pt">${i+1}</div><div class="txt">${t}</div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+  wrap.querySelectorAll('.lvl').forEach(el=>{
+    el.addEventListener('click',()=>{
+      const {cat,score}=el.dataset;
+      draft.scores[cat]=+score;
+      const block=wrap.querySelector(`.cat[data-cat="${cat}"]`);
+      block.querySelectorAll('.lvl').forEach(l=>l.classList.toggle('sel',l===el));
+      block.classList.add('filled');
+      updateLive();
+    });
+  });
+}
+function updateLive(){
+  const t=totalOf(draft.scores);
+  const done=CATEGORIES.every(c=>draft.scores[c.key]);
+  document.getElementById('liveNum').textContent=t;
+  const tag=document.getElementById('liveBand');
+  if(done){ const b=bandFor(t); tag.textContent=`${b.min}–${b.max}点帯`; tag.style.background=b.color; }
+  else { tag.textContent=`残り${CATEGORIES.length-Object.keys(draft.scores).length}項目`; tag.style.background='#c0c4d2'; }
+  document.getElementById('saveBtn').disabled=!done;
+}
+// type & date & note
+document.querySelectorAll('#typeSeg button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    draft.type=b.dataset.type;
+    document.querySelectorAll('#typeSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  });
+});
+document.getElementById('dateIn').addEventListener('change',e=>draft.date=e.target.value);
+document.getElementById('noteIn').addEventListener('input',e=>draft.note=e.target.value);
+
+document.getElementById('saveBtn').addEventListener('click',()=>{
+  if(!CATEGORIES.every(c=>draft.scores[c.key])) return;
+  const entry={ id:uid(), date:draft.date||todayStr(), type:draft.type,
+    scores:{...draft.scores}, total:totalOf(draft.scores), note:draft.note.trim() };
+  state.entries.push(entry); persist();
+  toast('記録しました ✓');
+  // reset draft (keep type & date)
+  draft.scores={}; draft.note='';
+  document.getElementById('noteIn').value='';
+  document.querySelectorAll('#catList .lvl').forEach(l=>l.classList.remove('sel'));
+  document.querySelectorAll('#catList .cat').forEach(c=>c.classList.remove('filled'));
+  updateLive();
+  switchTab('dashboard');
+});
+
+// ---- dashboard ----
+function renderDashboard(){
+  const body=document.getElementById('dashBody');
+  const selfs=selfEntries();
+  if(selfs.length===0){
+    body.innerHTML=`<div class="card"><div class="empty"><div class="big">📈</div>
+      まだ記録がありません。<br>「記録する」タブで最初の自己採点をしましょう。</div></div>`;
+    return;
+  }
+  const latest=selfs[selfs.length-1];
+  const prev=selfs.length>1?selfs[selfs.length-2]:null;
+  const b=bandFor(latest.total);
+  const delta = prev ? latest.total-prev.total : null;
+  const deltaStr = delta===null ? '前回の記録がありません（初回）'
+    : delta>0 ? `▲ 前回より +${delta}点` : delta<0 ? `▼ 前回より ${delta}点` : '＝ 前回と同じ';
+
+  body.innerHTML=`
+    <div class="hero">
+      <div class="lbl">最新の自己評価（${latest.date}）</div>
+      <div class="score">${latest.total}<small>/25</small></div>
+      <div class="band">${b.label}</div>
+      <div class="delta">${deltaStr}</div>
+    </div>
+    <div class="card">
+      <div class="charts">
+        <div><p class="chart-title">合計点の推移</p>${lineSVG(selfs)}</div>
+        <div><p class="chart-title">最新の5項目バランス</p>${radarSVG(latest.scores)}</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>今週の注目ポイント</h2>
+      <div class="sub">「ゴールが上がっている」は、合計点より<b>推移</b>に表れます。</div>
+      <div class="insights">${insightCards()}</div>
+    </div>`;
+}
+
+function insightCards(){
+  const selfs=selfEntries(), insts=instEntries();
+  const latest=selfs[selfs.length-1];
+  const cards=[];
+
+  // 1. 先週比
+  if(selfs.length>1){
+    const d=latest.total-selfs[selfs.length-2].total;
+    cards.push(card(d>0?'good':d<0?'bad':'flat','先週比',
+      d>0?`+${d}点 ▲`:d<0?`${d}点 ▼`:'±0 →'));
+  } else cards.push(card('flat','先週比','初回 —'));
+
+  // 2. 4週間の停滞チェック
+  if(selfs.length>=4){
+    const last4=selfs.slice(-4);
+    const net=last4[3].total-last4[0].total;
+    const rng=Math.max(...last4.map(e=>e.total))-Math.min(...last4.map(e=>e.total));
+    if(net<=0 && rng<=1) cards.push(card('warn','停滞チェック','4週停滞 ⚠'));
+    else cards.push(card('good','停滞チェック',`4週で+${Math.max(net,0)} ✓`));
+  } else cards.push(card('flat','停滞チェック',`あと${4-selfs.length}回`));
+
+  // 3. 自己 vs 講師
+  if(insts.length){
+    const li=insts[insts.length-1];
+    const gap=latest.total-li.total;
+    const a=Math.abs(gap);
+    cards.push(card(a>=5?'warn':'good','自己 − 講師',
+      `${gap>0?'+':''}${gap}点`+(a>=5?' ⚠':' ✓')));
+  } else cards.push(card('flat','自己 − 講師','講師評価待ち'));
+
+  // 4. 言語化(項目5)の推移
+  cards.push(trendCard('言語化の推移','verbalize'));
+  // 5. 行動基準(項目4)の推移
+  cards.push(trendCard('行動基準の推移','behavior'));
+
+  // 6. 抽象度(項目1)の推移
+  cards.push(trendCard('抽象度の推移','abstraction'));
+
+  return cards.join('');
+}
+function trendCard(label,key){
+  const selfs=selfEntries();
+  if(selfs.length<2) return card('flat',label,'データ蓄積中');
+  const cur=selfs[selfs.length-1].scores[key], prev=selfs[selfs.length-2].scores[key];
+  const d=cur-prev;
+  return card(d>0?'good':d<0?'bad':'flat',label,
+    `${cur}点 `+(d>0?`↑+${d}`:d<0?`↓${d}`:'→'));
+}
+function card(cls,k,v){ return `<div class="ins ${cls}"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+
+// ---- charts ----
+function lineSVG(entries){
+  const W=320,H=210,pad={t:14,r:14,b:26,l:26};
+  const iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+  const yMin=5,yMax=25;
+  const x=i=> entries.length<=1 ? pad.l+iw/2 : pad.l + iw*i/(entries.length-1);
+  const y=v=> pad.t + ih*(1-(v-yMin)/(yMax-yMin));
+  // band backgrounds
+  let bg='';
+  BANDS.forEach(b=>{
+    const y1=y(b.max+ (b.max<25?0.5:0)), y2=y(b.min-(b.min>5?0.5:0));
+    bg+=`<rect x="${pad.l}" y="${Math.min(y1,y2)}" width="${iw}" height="${Math.abs(y2-y1)}" fill="${b.color}" opacity="0.06"/>`;
+  });
+  // gridlines
+  let grid='';
+  [5,10,15,20,25].forEach(v=>{
+    grid+=`<line x1="${pad.l}" y1="${y(v)}" x2="${pad.l+iw}" y2="${y(v)}" stroke="#e7e9f2" stroke-width="1"/>`;
+    grid+=`<text x="${pad.l-6}" y="${y(v)+3.5}" text-anchor="end" font-size="9" fill="#9aa0b0">${v}</text>`;
+  });
+  // path + points
+  const pts=entries.map((e,i)=>[x(i),y(e.total)]);
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=`M${pts[0][0]} ${pad.t+ih} `+pts.map(p=>`L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')+` L${pts[pts.length-1][0]} ${pad.t+ih} Z`;
+  let dots='';
+  pts.forEach((p,i)=>{ dots+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#fff" stroke="#4f46e5" stroke-width="2"/>`; });
+  // x labels (first, last, and mid if many)
+  let xl='';
+  const idxs = entries.length<=4 ? entries.map((_,i)=>i) : [0,Math.floor((entries.length-1)/2),entries.length-1];
+  [...new Set(idxs)].forEach(i=>{
+    const lbl=entries[i].date.slice(5).replace('-','/');
+    xl+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="9" fill="#9aa0b0">${lbl}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    ${bg}${grid}
+    <path d="${area}" fill="#4f46e5" opacity="0.08"/>
+    <path d="${path}" fill="none" stroke="url(#lg)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+    ${dots}${xl}
+  </svg>`;
+}
+
+function radarSVG(scores){
+  const size=240,cx=size/2,cy=size/2+6,R=78,n=CATEGORIES.length;
+  const ang=i=>(-90+i*360/n)*Math.PI/180;
+  const pt=(i,r)=>[cx+r*Math.cos(ang(i)),cy+r*Math.sin(ang(i))];
+  let rings='';
+  for(let g=1;g<=5;g++){
+    const rr=R*g/5;
+    const poly=CATEGORIES.map((_,i)=>pt(i,rr).map(v=>v.toFixed(1)).join(',')).join(' ');
+    rings+=`<polygon points="${poly}" fill="none" stroke="#e7e9f2" stroke-width="1"/>`;
+  }
+  let axes='',labels='';
+  const short=['抽象度','現状の外','セルフ\nイメージ','行動基準','言語化'];
+  CATEGORIES.forEach((c,i)=>{
+    const [ax,ay]=pt(i,R);
+    axes+=`<line x1="${cx}" y1="${cy}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" stroke="#e7e9f2" stroke-width="1"/>`;
+    const [lx,ly]=pt(i,R+18);
+    const anchor= Math.abs(lx-cx)<8?'middle':(lx>cx?'start':'end');
+    const lines=short[i].split('\n');
+    const tspans=lines.map((t,k)=>`<tspan x="${lx.toFixed(1)}" dy="${k===0?0:11}">${t}</tspan>`).join('');
+    labels+=`<text x="${lx.toFixed(1)}" y="${(ly-(lines.length-1)*5).toFixed(1)}" text-anchor="${anchor}" font-size="10.5" font-weight="700" fill="#767d90">${tspans}</text>`;
+  });
+  const dpoly=CATEGORIES.map((c,i)=>pt(i,R*(scores[c.key]||0)/5).map(v=>v.toFixed(1)).join(',')).join(' ');
+  let dots='';
+  CATEGORIES.forEach((c,i)=>{ const [px,py]=pt(i,R*(scores[c.key]||0)/5);
+    dots+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="#4f46e5"/>`; });
+  return `<svg viewBox="0 0 ${size} ${size}" role="img">
+    ${rings}${axes}
+    <polygon points="${dpoly}" fill="#4f46e5" opacity="0.22" stroke="#4f46e5" stroke-width="2" stroke-linejoin="round"/>
+    ${dots}${labels}
+  </svg>`;
+}
+
+// ---- history ----
+function renderHistory(){
+  const body=document.getElementById('histBody');
+  if(state.entries.length===0){
+    body.innerHTML=`<div class="empty"><div class="big">🗂</div>まだ記録がありません。</div>`;
+    return;
+  }
+  const rows=[...state.entries].sort((a,b)=> a.date<b.date?1:a.date>b.date?-1:0);
+  body.innerHTML=`
+    <h2>記録一覧（${state.entries.length}件）</h2>
+    <div class="sub">新しい順。行のゴミ箱で個別削除できます。</div>
+    <table class="htable"><thead><tr>
+      <th>日付</th><th>種別</th><th>内訳</th><th>合計</th><th></th>
+    </tr></thead><tbody>
+    ${rows.map(e=>`<tr>
+      <td>${e.date.replace(/-/g,'/')}</td>
+      <td><span class="pill ${e.type==='self'?'self':'inst'}">${e.type==='self'?'自己':'講師'}</span></td>
+      <td><div class="mini">${CATEGORIES.map(c=>`<span title="${c.title}" style="background:${colorForScore(e.scores[c.key])}">${e.scores[c.key]}</span>`).join('')}</div>
+        ${e.note?`<div class="note-txt">📝 ${escapeHtml(e.note)}</div>`:''}</td>
+      <td class="tot" style="color:${bandFor(e.total).color}">${e.total}</td>
+      <td><button class="del" data-id="${e.id}" title="削除">🗑</button></td>
+    </tr>`).join('')}
+    </tbody></table>`;
+  body.querySelectorAll('.del').forEach(b=>b.addEventListener('click',()=>{
+    if(confirm('この記録を削除しますか？')){
+      state.entries=state.entries.filter(x=>x.id!==b.dataset.id); persist(); renderHistory();
+    }
+  }));
+}
+function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ---- rubric tab ----
+function buildRubric(){
+  document.getElementById('rubricList').innerHTML = CATEGORIES.map((c,ci)=>`
+    <details ${ci===0?'open':''}>
+      <summary>${ci+1}. ${c.title}</summary>
+      <p class="sub" style="margin:-4px 0 8px">${c.desc}<br><b style="color:#4f46e5">Q. ${c.q}</b></p>
+      <table><tbody>${c.levels.map((t,i)=>`<tr><td>${i+1}点</td><td>${t}</td></tr>`).join('')}</tbody></table>
+    </details>`).join('');
+  document.getElementById('bandTable').innerHTML = BANDS.map(b=>
+    `<tr><td style="color:${b.color};white-space:nowrap">${b.min}〜${b.max}点</td><td>${b.label}</td></tr>`).join('');
+}
+
+// ---- data mgmt ----
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  download(`goal-sokutei_${todayStr()}.json`, JSON.stringify(state,null,2), 'application/json');
+});
+document.getElementById('csvBtn').addEventListener('click',()=>{
+  const head=['日付','種別','抽象度','現状の外','セルフイメージ','行動基準','言語化','合計','メモ'];
+  const rows=sortByDate(state.entries).map(e=>[e.date,e.type==='self'?'自己':'講師',
+    e.scores.abstraction,e.scores.outside,e.scores.selfImage,e.scores.behavior,e.scores.verbalize,
+    e.total,`"${(e.note||'').replace(/"/g,'""')}"`].join(','));
+  download(`goal-sokutei_${todayStr()}.csv`, '﻿'+[head.join(','),...rows].join('\n'), 'text/csv');
+});
+document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{
+    const d=JSON.parse(r.result);
+    if(!d.entries||!Array.isArray(d.entries)) throw 0;
+    if(confirm(`${d.entries.length}件を読み込みます。現在のデータに追加しますか？（キャンセルで置き換え）`)){
+      const ids=new Set(state.entries.map(x=>x.id));
+      d.entries.forEach(x=>{ if(!ids.has(x.id)) state.entries.push(x); });
+    } else state=d;
+    persist(); toast('読み込みました ✓'); switchTab('dashboard');
+  }catch(err){ alert('読み込めませんでした。JSONファイルを確認してください。'); }};
+  r.readAsText(f); e.target.value='';
+});
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  if(confirm('すべての記録を削除します。よろしいですか？（元に戻せません）')){
+    state={entries:[]}; persist(); toast('削除しました'); renderHistory(); switchTab('record');
+  }
+});
+function download(name,content,type){
+  const blob=new Blob([content],{type}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+// ---- toast ----
+let toastT;
+function toast(msg){
+  const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),1900);
+}
+
+// ---- init ----
+document.getElementById('dateIn').value=todayStr();
+buildForm(); buildRubric(); updateLive();
+</script>
+</body>
+</html>
